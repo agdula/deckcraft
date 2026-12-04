@@ -28,7 +28,7 @@ fn small() -> Limits {
 fn server(limits: Limits) -> (SocketAddr, Receiver<ControlRequest>) {
     let l = TcpListener::bind("127.0.0.1:0").unwrap();
     let addr = l.local_addr().unwrap();
-    (addr, serve_listener(l, limits, egui::Context::default()))
+    (addr, serve_listener(l, limits, egui::Context::default(), None))
 }
 
 fn client(addr: SocketAddr) -> (BufReader<TcpStream>, TcpStream) {
@@ -296,4 +296,19 @@ fn a_request_already_started_when_the_reply_times_out_reports_an_unknown_outcome
     let v = reply(&mut r).unwrap();
     assert!(v["error"].as_str().unwrap().contains("outcome is unknown"), "{v}");
     ui.join().unwrap();
+}
+
+#[test]
+fn unauthenticated_mutation_is_never_dispatched() {
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = l.local_addr().unwrap();
+    let rx = serve_listener(l, small(), egui::Context::default(), Some(Arc::new("secret".into())));
+    let (mut reader, mut writer) = client(addr);
+    writeln!(writer, r#"{{"id":1,"method":"engine.execute"}}"#).unwrap();
+    assert!(reply(&mut reader).unwrap()["error"].as_str().unwrap().contains("unauthorized"));
+    assert!(rx.try_recv().is_err());
+    ui(rx);
+    let (mut reader, mut writer) = client(addr);
+    writeln!(writer, r#"{{"id":2,"method":"ui.inspect","token":"secret"}}"#).unwrap();
+    assert_eq!(reply(&mut reader).unwrap()["result"], "ui.inspect");
 }

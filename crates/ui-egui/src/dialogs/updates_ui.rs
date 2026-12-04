@@ -8,9 +8,13 @@ use crate::SlideApp;
 
 pub(crate) fn enable(_app: &mut SlideApp) {}
 
-pub(crate) fn request_check(_app: &mut SlideApp) {}
+pub(crate) fn request_check(_app: &mut SlideApp) -> Result<(), String> {
+    Ok(())
+}
 
 pub(crate) fn start_pending_update(_app: &mut SlideApp) {}
+
+pub(crate) fn show(_app: &mut SlideApp, _ctx: &egui::Context) {}
 
 #[cfg(test)]
 mod tests {
@@ -20,7 +24,7 @@ mod tests {
     fn centrally_managed_updates_do_not_open_a_dialog() {
         let mut app = SlideApp::new(deckcraft_engine::Session::new(), crate::Services::default());
         enable(&mut app);
-        request_check(&mut app);
+        request_check(&mut app).unwrap();
         assert!(app.dialog.is_none());
     }
 }

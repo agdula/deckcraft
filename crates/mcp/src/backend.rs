@@ -44,6 +44,9 @@ impl Remote {
         self.conn = None;
         let mut last = std::io::Error::new(std::io::ErrorKind::NotFound, format!("cannot resolve {}", self.addr));
         for sa in self.addr.to_socket_addrs()? {
+            if sa.ip() != std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST) {
+                continue;
+            }
             match TcpStream::connect_timeout(&sa, Duration::from_millis(800)) {
                 Ok(s) => {
                     s.set_nodelay(true).ok();
@@ -119,7 +122,16 @@ impl Backend for Remote {
     fn call(&mut self, method: &str, params: Value) -> Result<Value, String> {
         let id = self.next_id;
         self.next_id += 1;
-        let line = json!({"id": id, "method": method, "params": params}).to_string();
+        let mut request = json!({"id": id, "method": method, "params": params});
+        // Never send the desktop credential to a remote host or another loopback address.
+        if let Some((_, stream)) = &self.conn
+            && let Ok(peer) = stream.peer_addr()
+            && peer.ip() == std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST)
+            && let Ok(token) = crate::control_token::read(peer.port())
+        {
+            request["token"] = Value::String(token);
+        }
+        let line = request.to_string();
         // One retry with a fresh connection (the app may have restarted), but only while the request
         // was not sent. Once it is out, a lost reply leaves the outcome unknown and a resend could
         // run an insert/delete/undo twice, so report that instead.

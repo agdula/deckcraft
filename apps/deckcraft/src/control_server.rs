@@ -52,7 +52,13 @@ pub fn start(port: u16, ctx: egui::Context) -> Receiver<ControlRequest> {
     match TcpListener::bind(("127.0.0.1", port)) {
         Ok(l) => {
             log::info!("control server listening on 127.0.0.1:{port}");
-            serve_listener(l, Limits::default(), ctx)
+            match deckcraft_mcp::control_token::issue(port) {
+                Ok(token) => serve_listener(l, Limits::default(), ctx, Some(Arc::new(token))),
+                Err(e) => {
+                    log::error!("control token: {e}");
+                    sync_channel::<ControlRequest>(0).1
+                }
+            }
         }
         Err(e) => {
             log::error!("control server failed to bind 127.0.0.1:{port}: {e}");
@@ -79,7 +85,7 @@ fn accepted<T>(incoming: impl Iterator<Item = std::io::Result<T>>, mut wait: imp
 }
 
 /// Accept connections on `listener` under `limits`; requests arrive on the returned receiver.
-fn serve_listener(listener: TcpListener, limits: Limits, ctx: egui::Context) -> Receiver<ControlRequest> {
+fn serve_listener(listener: TcpListener, limits: Limits, ctx: egui::Context, token: Option<Arc<String>>) -> Receiver<ControlRequest> {
     let (tx, rx) = sync_channel::<ControlRequest>(limits.queue.max(1));
     let active = Arc::new(AtomicUsize::new(0));
     let refusing = Arc::new(AtomicUsize::new(0));
@@ -95,9 +101,10 @@ fn serve_listener(listener: TcpListener, limits: Limits, ctx: egui::Context) -> 
             let slot = Slot(Arc::clone(&active));
             let tx = tx.clone();
             let ctx = ctx.clone();
+            let token = token.clone();
             let spawned = std::thread::Builder::new().name("control-client".into()).spawn(move || {
                 let _slot = slot;
-                serve(stream, &tx, &ctx, limits);
+                serve(stream, &tx, &ctx, limits, token.as_deref().map(String::as_str));
             });
             if spawned.is_err() {
                 log::warn!("control server could not start a client thread");
@@ -241,15 +248,17 @@ fn close_politely(out: &TcpStream, reader: &mut BufReader<TcpStream>, grace: Dur
     }
 }
 
-fn serve(stream: TcpStream, tx: &SyncSender<ControlRequest>, ctx: &egui::Context, limits: Limits) {
+fn serve(stream: TcpStream, tx: &SyncSender<ControlRequest>, ctx: &egui::Context, limits: Limits, token: Option<&str>) {
     if stream.set_read_timeout(Some(limits.idle_timeout)).is_err() || stream.set_write_timeout(Some(limits.write_timeout)).is_err() {
         return;
     }
     let Ok(read) = stream.try_clone() else { return };
     let mut out = stream;
     let mut reader = BufReader::new(read);
+    let mut authenticated = token.is_none();
     loop {
-        let line = match read_line(&mut reader, limits.max_line) {
+        let max = if authenticated { limits.max_line } else { limits.max_line.min(4096) };
+        let line = match read_line(&mut reader, max) {
             Line::Text(t) => t,
             Line::TooLong => {
                 let _ = writeln!(out, "{}", json!({"ok": false, "error": format!("request line longer than {} bytes", limits.max_line)}));
@@ -269,6 +278,18 @@ fn serve(stream: TcpStream, tx: &SyncSender<ControlRequest>, ctx: &egui::Context
                 break;
             }
             Parsed::Request { id, method, params } => {
+                if let Some(expected) = token {
+                    let given = serde_json::from_slice::<Value>(&line).ok().and_then(|v| v.get("token").and_then(Value::as_str).map(str::to_owned));
+                    if !given.as_deref().is_some_and(|given| deckcraft_mcp::control_token::matches(expected, given)) {
+                        let _ = writeln!(
+                            out,
+                            "{}",
+                            json!({"id":id,"ok":false,"error":"unauthorized: missing or invalid control token","state":"not-run"})
+                        );
+                        break;
+                    }
+                    authenticated = true;
+                }
                 let (req, rrx) = ControlRequest::new(method, params);
                 let state = Arc::clone(&req.state);
                 let mut r = match tx.try_send(req) {

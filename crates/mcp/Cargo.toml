@@ -9,7 +9,13 @@ description = "DeckCraft MCP server: JSON-RPC 2.0 over stdio, driving a running 
 workspace = true
 
 [dependencies]
+craft-mcp-server = { workspace = true }
 deckcraft-engine = { workspace = true }
 deckcraft-render = { workspace = true }
 serde_json = { workspace = true }
 log = { workspace = true }
+
+getrandom = "0.4"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
