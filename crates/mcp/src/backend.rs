@@ -64,13 +64,22 @@ impl Remote {
 
     /// Write one request line. A failure here means the app never got a complete line, so retrying is safe.
     /// A connection the app has already closed (it restarted since the last call) is replaced before writing.
-    fn send(&mut self, line: &str) -> std::io::Result<()> {
+    fn send(&mut self, request: &Value) -> std::io::Result<()> {
         if self.conn.as_ref().is_none_or(|(reader, writer)| !reader.buffer().is_empty() || is_closed(writer)) {
             self.reconnect()?;
         }
         let Some((_, writer)) = self.conn.as_mut() else {
             return Err(std::io::Error::new(std::io::ErrorKind::NotConnected, "not connected"));
         };
+        // Resolve the credential after reconnecting, including a retry after the app rotated it.
+        // Never send the desktop credential to a remote host or another loopback address.
+        let mut request = request.clone();
+        if writer.peer_addr()?.ip() == std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST)
+            && let Ok(token) = crate::control_token::read(writer.peer_addr()?.port())
+        {
+            request["token"] = Value::String(token);
+        }
+        let line = request.to_string();
         writer.write_all(format!("{line}\n").as_bytes())?;
         writer.flush()
     }
@@ -122,22 +131,13 @@ impl Backend for Remote {
     fn call(&mut self, method: &str, params: Value) -> Result<Value, String> {
         let id = self.next_id;
         self.next_id += 1;
-        let mut request = json!({"id": id, "method": method, "params": params});
-        // Never send the desktop credential to a remote host or another loopback address.
-        if let Some((_, stream)) = &self.conn
-            && let Ok(peer) = stream.peer_addr()
-            && peer.ip() == std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST)
-            && let Ok(token) = crate::control_token::read(peer.port())
-        {
-            request["token"] = Value::String(token);
-        }
-        let line = request.to_string();
+        let request = json!({"id": id, "method": method, "params": params});
         // One retry with a fresh connection (the app may have restarted), but only while the request
         // was not sent. Once it is out, a lost reply leaves the outcome unknown and a resend could
         // run an insert/delete/undo twice, so report that instead.
-        if self.send(&line).is_err() {
+        if self.send(&request).is_err() {
             self.conn = None;
-            self.send(&line).map_err(|e| {
+            self.send(&request).map_err(|e| {
                 self.conn = None;
                 format!("DeckCraft app at {} is not reachable: {e}", self.addr)
             })?;
@@ -166,6 +166,30 @@ mod tests {
     use std::net::TcpListener;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
+
+    #[test]
+    fn reconnect_reads_the_current_control_token_before_sending() {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
+        let port = listener.local_addr().expect("addr").port();
+        let old_token = crate::control_token::issue(port).expect("first token");
+        let mut remote = Remote::connect(&format!("127.0.0.1:{port}")).expect("connect");
+        let (first, _) = listener.accept().expect("first connection");
+        drop(first);
+        remote.conn = None;
+        let token = crate::control_token::issue(port).expect("rotated token");
+        assert_ne!(old_token, token);
+        let peer = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().expect("reconnected");
+            stream.set_read_timeout(Some(Duration::from_secs(5))).expect("timeout");
+            let mut line = String::new();
+            BufReader::new(&stream).read_line(&mut line).expect("request");
+            let request: Value = serde_json::from_str(&line).expect("JSON");
+            assert_eq!(request["token"], token);
+            writeln!(stream, "{}", json!({"id":request["id"],"ok":true,"result":"authenticated"})).expect("reply");
+        });
+        assert_eq!(remote.call("document.inspect", json!({})), Ok(json!("authenticated")));
+        peer.join().expect("peer");
+    }
 
     fn reply_once(reply: Vec<u8>) -> (Remote, std::thread::JoinHandle<()>) {
         let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
