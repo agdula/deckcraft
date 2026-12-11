@@ -108,6 +108,17 @@ mod tests {
 
     const TOKEN: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
+    #[test]
+    fn control_credentials_never_leave_ipv4_loopback() {
+        for addr in ["192.0.2.1:7979", "[::1]:7979"] {
+            let error = match Remote::connect(addr, TOKEN) {
+                Ok(_) => panic!("a non-127.0.0.1 connection was accepted"),
+                Err(error) => error,
+            };
+            assert_eq!(error.kind(), std::io::ErrorKind::PermissionDenied);
+        }
+    }
+
     fn authenticate(stream: TcpStream) -> BufReader<TcpStream> {
         stream.set_read_timeout(Some(Duration::from_secs(5))).expect("read timeout");
         stream.set_write_timeout(Some(Duration::from_secs(5))).expect("write timeout");

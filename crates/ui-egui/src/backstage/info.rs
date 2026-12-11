@@ -223,9 +223,7 @@ pub(super) fn about(app: &mut SlideApp, ui: &mut Ui, _cx: &mut BodyCx<'_>) {
             if task_row(ui, Icon::Help, "Credits", "Credits", "The people and models who built DeckCraft.", true) {
                 let _ = app.run("app.about", json!({}));
             }
-            for (label, url) in [("Source on GitHub", deckcraft_engine::links::GITHUB)] {
-                Link::new(tl!(label)).url(url).show(ui);
-            }
+            Link::new(tl!("Source on GitHub")).url(deckcraft_engine::links::GITHUB).show(ui);
         });
         Stack::new().sizing(Sizing::Content).show(ui, |ui, _| {
             Text::new(tl!("Appearance")).role(TypeRole::Heading).show(ui);

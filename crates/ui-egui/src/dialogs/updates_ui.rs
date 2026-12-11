@@ -20,7 +20,9 @@ pub(crate) fn offer(_app: &mut SlideApp, _tag: &str) -> Result<(), String> {
     Ok(())
 }
 
-pub(crate) fn run(_app: &mut SlideApp, _ctx: &egui::Context, _host: &mut craft::ui::dialog::DialogHost) {}
+pub(crate) fn run(app: &mut SlideApp, ctx: &egui::Context, _host: &mut craft::ui::dialog::DialogHost) {
+    show(app, ctx);
+}
 
 #[cfg(test)]
 mod tests {
@@ -28,10 +30,12 @@ mod tests {
 
     #[test]
     fn centrally_managed_updates_do_not_open_a_dialog() {
-        let mut app = SlideApp::new(deckcraft_engine::Session::new(), crate::Services::default());
-        enable(&mut app);
-        request_check(&mut app).unwrap();
-        assert!(app.dialog.is_none());
+        let mut h = crate::test_harness::harness(deckcraft_engine::Session::new(), crate::Services::default());
+        enable(h.state_mut());
+        request_check(h.state_mut()).unwrap();
+        offer(h.state_mut(), "v999.0.0").unwrap();
+        h.run_steps(3);
+        assert!(h.state().dialogs.requests.is_empty());
     }
 }
 
