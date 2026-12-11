@@ -28,3 +28,9 @@ mod tests {
         assert!(app.dialog.is_none());
     }
 }
+
+#[derive(Default)]
+pub(crate) struct Runtime {}
+pub(crate) fn tick(app: &mut SlideApp, _ctx: &egui::Context) {
+    let _ = &app.updates_rt;
+}

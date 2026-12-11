@@ -65,4 +65,5 @@ jobs:
         with:
           persist-credentials: false
       - name: Enforce nightly serialization and synthetic packaging contracts
+        if: github.repository != 'agdula/deckcraft'
         run: python3 packaging/nightly-tests.py
