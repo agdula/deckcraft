@@ -79,8 +79,6 @@ craft-video = { git = "https://github.com/storytold/craft-libs", rev = "82ae5969
 # WMF, EMF and EMF+ reader.
 craft-metafile = { git = "https://github.com/storytold/craft-libs", rev = "82ae5969349f2f70175011e01983eea32e4ae905", version = "=0.1.0" }
 craft-pdf = { git = "https://github.com/storytold/craft-libs", rev = "82ae5969349f2f70175011e01983eea32e4ae905", version = "=0.1.0", default-features = false, features = ["write", "write-simple-text"] }
-# craft-update: app-specific pretend versions apply to startup and manual checks.
-craft-update = { git = "https://github.com/storytold/craft-libs", version = "=0.1.0", rev = "82ae5969349f2f70175011e01983eea32e4ae905", features = ["ui"] }
 craft-ui = { git = "https://github.com/storytold/craft-libs", rev = "82ae5969349f2f70175011e01983eea32e4ae905", version = "=0.1.0" }
 # Interface translations: lookup, fallback, plurals and system-locale matching over the craft-i18n
 # catalogs that `crates/ui-egui/build.rs` embeds from `CRAFT_I18N_DIR` (storytold/craft-i18n,
@@ -132,6 +130,9 @@ codegen-units = 16
 debug = 0
 
 [patch.crates-io]
+# Personal offline transports: no HTTP requests or external browser launches.
+ureq = { path = "vendor/ureq-offline" }
+webbrowser = { path = "vendor/webbrowser-offline" }
 # BEGIN port-kit framework overrides
 krilla = { git = "https://github.com/storytold/craft-libs", rev = "82ae5969349f2f70175011e01983eea32e4ae905", version = "=0.8.2" }
 ecolor = { git = "https://github.com/storytold/egui.git", rev = "07c20531f89717e461c0f387dd1f9649553f9321" }
@@ -157,3 +158,8 @@ tracked = ["egui", "eframe", "craft-ui", "craft-pptx", "craft-drawingml"]
 unset_env = ["DECKCRAFT_BUILD_CHANNEL", "DECKCRAFT_VERSION", "DECKCRAFT_REQUIRE_WINRES", "CRAFT_FONTS_REQUIRED"]
 
 # BEGIN port-kit framework patch
+
+# Personal facade removes the optional updater API and dependency entirely.
+[patch."https://github.com/storytold/craft-libs"]
+craft = { path = "vendor/craft-offline" }
+craft-platform = { path = "vendor/craft-platform-offline" }

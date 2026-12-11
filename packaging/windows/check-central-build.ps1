@@ -4,6 +4,8 @@ param([Parameter(Mandatory=$true)][string]$App,
       [Parameter(Mandatory=$true)][string]$Root,
       [Parameter(Mandatory=$true)][string]$Bin)
 $ErrorActionPreference = 'Stop'
+& python (Join-Path $Root 'packaging/check-offline-policy.py') --repo $Root
+if ($LASTEXITCODE -ne 0) { throw 'Offline source policy failed; refuse packaging.' }
 $manifestPath = $env:CRAFT_CENTRAL_BUILD_MANIFEST
 if (-not $manifestPath -or -not (Test-Path -LiteralPath $manifestPath)) {
     throw 'Use the central packaging workflow and its verified build manifest. Unverified executables may restore update popups.'

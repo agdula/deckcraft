@@ -12,14 +12,6 @@ macro_rules! tl {
     };
 }
 
-/// DeckCraft's identity for the update prompt and installed application menu.
-#[cfg(not(target_arch = "wasm32"))]
-pub const UPDATE_APP: craft::update::app::App = craft::update::app::App {
-    icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/ai.storyteller.deckcraft.png")),
-    accent: Some([0xf0, 0x7a, 0x1e]),
-    ..craft::update::suite::DECKCRAFT
-};
-
 /// Agents in the open window through the ArtCraft Launcher's switch (desktop).
 #[cfg(not(target_arch = "wasm32"))]
 pub mod agents;
@@ -73,7 +65,6 @@ pub use app::{AppError, key_name};
 use canvas::preview;
 pub use canvas::squiggles;
 #[cfg(not(target_arch = "wasm32"))]
-use dialogs::updates_ui;
 pub use panels as panes;
 pub use panels::{animtimeline, fillui, notes, selpane, thumbs};
 pub use platform::Platform;
@@ -248,8 +239,6 @@ pub struct SlideApp {
     pending_urls: Vec<String>,
     #[cfg(not(target_arch = "wasm32"))]
     print_previews: craft::platform::temp::TempFiles,
-    #[cfg(not(target_arch = "wasm32"))]
-    updates_rt: updates_ui::Runtime,
     /// Selection pane: folded groups and the Shift-run anchor.
     pub selpane: selpane::State,
     pub(crate) align_to: Option<(Vec<deckcraft_model::ShapeId>, bool)>,
@@ -319,3 +308,12 @@ mod thumb_source_tests;
 mod ui_soak_tests;
 #[cfg(test)]
 mod units_tests;
+
+#[cfg(test)]
+mod no_updater_tests {
+    #[test]
+    fn centrally_managed_updates_api_is_absent() {
+        let mut h = crate::test_harness::harness(deckcraft_engine::Session::new(), crate::Services::default());
+        assert!(h.state_mut().run("app.checkUpdates", serde_json::json!({})).is_err());
+    }
+}

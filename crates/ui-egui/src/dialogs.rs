@@ -54,8 +54,6 @@ use hyperlink::{common_click, current_link_of, link_covering};
 pub use language::selected_language;
 
 pub mod credits;
-#[cfg(not(target_arch = "wasm32"))]
-pub(super) mod updates_ui;
 
 #[cfg(test)]
 mod columns_dialog_tests;
@@ -318,8 +316,6 @@ pub(crate) fn pump(app: &mut SlideApp, ctx: &Context) {
         settle(app, ctx, host, &mut spelled);
         // PLAN: assumed spelling::refresh(&mut SlideApp, &Context, &mut DialogHost, bool) (dialogs-w15)
         spelling::refresh(app, ctx, host, spelled);
-        #[cfg(not(target_arch = "wasm32"))]
-        updates_ui::run(app, ctx, host);
     });
 }
 

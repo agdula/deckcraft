@@ -1,9 +1,6 @@
 //! Where MCP tool calls end up: a control-channel method call.
 
 #[cfg(not(target_arch = "wasm32"))]
-use std::net::ToSocketAddrs;
-
-#[cfg(not(target_arch = "wasm32"))]
 use craft::automation::client::{ConnectError, ControlClient};
 use serde_json::Value;
 
@@ -40,21 +37,14 @@ impl Remote {
     }
 
     fn connect_client(addr: &str, token: &str) -> std::io::Result<ControlClient> {
-        let mut last = std::io::Error::new(std::io::ErrorKind::NotFound, format!("cannot resolve {addr}"));
-        for address in addr.to_socket_addrs()? {
-            if address.ip() != std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST) {
-                last = std::io::Error::new(std::io::ErrorKind::PermissionDenied, "control credentials are restricted to 127.0.0.1");
-                continue;
-            }
-            match ControlClient::connect(address, token) {
-                Ok(client) => return Ok(client),
-                Err(error @ ConnectError::Refused(_)) => {
-                    return Err(std::io::Error::new(std::io::ErrorKind::PermissionDenied, error.to_string()));
-                }
-                Err(error) => last = std::io::Error::other(error.to_string()),
-            }
+        let address = offline_control_addr(addr)?;
+        if address.ip() != std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST) {
+            return Err(std::io::Error::new(std::io::ErrorKind::PermissionDenied, "control credentials are restricted to 127.0.0.1"));
         }
-        Err(last)
+        ControlClient::connect(address, token).map_err(|error| match error {
+            ConnectError::Refused(_) => std::io::Error::new(std::io::ErrorKind::PermissionDenied, error.to_string()),
+            error => std::io::Error::other(error.to_string()),
+        })
     }
 }
 
@@ -200,5 +190,34 @@ mod tests {
         assert_eq!(calls.len(), 1, "only the unsent call is sent after reconnecting");
         assert_eq!(calls[0]["method"], method);
         assert_eq!(calls[0]["params"], params);
+    }
+}
+
+/// Personal offline policy: accept loopback literals and localhost, without DNS.
+fn offline_control_addr(addr: &str) -> std::io::Result<std::net::SocketAddr> {
+    let parsed = if let Some((host, port)) = addr.rsplit_once(':') {
+        if host.eq_ignore_ascii_case("localhost") {
+            port.parse::<u16>().ok().map(|p| std::net::SocketAddr::from(([127, 0, 0, 1], p)))
+        } else {
+            addr.parse::<std::net::SocketAddr>().ok()
+        }
+    } else {
+        None
+    };
+    parsed.filter(|sa| sa.ip().to_canonical().is_loopback()).ok_or_else(|| {
+        std::io::Error::new(std::io::ErrorKind::PermissionDenied, "Offline build: control connections are restricted to localhost; DNS is disabled")
+    })
+}
+
+#[cfg(test)]
+mod personal_offline_control_tests {
+    #[test]
+    fn offline_control_rejects_remote_addresses_before_dns() {
+        for addr in ["example.invalid:123", "192.0.2.1:123", "[2001:db8::1]:123", "localhost.evil:123"] {
+            assert_eq!(super::offline_control_addr(addr).unwrap_err().kind(), std::io::ErrorKind::PermissionDenied);
+        }
+        for addr in ["127.0.0.1:123", "localhost:123", "[::1]:123"] {
+            assert!(super::offline_control_addr(addr).unwrap().ip().is_loopback());
+        }
     }
 }
