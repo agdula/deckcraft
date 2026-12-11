@@ -16,6 +16,12 @@ pub(crate) fn start_pending_update(_app: &mut SlideApp) {}
 
 pub(crate) fn show(_app: &mut SlideApp, _ctx: &egui::Context) {}
 
+pub(crate) fn offer(_app: &mut SlideApp, _tag: &str) -> Result<(), String> {
+    Ok(())
+}
+
+pub(crate) fn run(_app: &mut SlideApp, _ctx: &egui::Context, _host: &mut craft::ui::dialog::DialogHost) {}
+
 #[cfg(test)]
 mod tests {
     use super::*;
