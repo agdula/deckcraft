@@ -33,13 +33,13 @@ clipboard-system = ["clipboard", "dep:arboard", "dep:clipboard-win", "dep:objc2-
 apple-events = ["dep:fmv-macos-events"]
 
 [dependencies]
-craft-theme = { git = "https://github.com/storytold/craft-libs", rev = "82ae5969349f2f70175011e01983eea32e4ae905", optional = true }
+craft-theme = { git = "https://github.com/storytold/craft-libs", rev = "c7f3ca30aba60683533097983e3a3a18eace6348", optional = true }
 log = "0.4"
 web-time = "1.1"
-craft-atomic = { git = "https://github.com/storytold/craft-libs", rev = "82ae5969349f2f70175011e01983eea32e4ae905" }
-craft-docpath = { git = "https://github.com/storytold/craft-libs", rev = "82ae5969349f2f70175011e01983eea32e4ae905" }
-craft-host = { git = "https://github.com/storytold/craft-libs", rev = "82ae5969349f2f70175011e01983eea32e4ae905" }
-craft-i18n = { git = "https://github.com/storytold/craft-libs", rev = "82ae5969349f2f70175011e01983eea32e4ae905" }
+craft-atomic = { git = "https://github.com/storytold/craft-libs", rev = "c7f3ca30aba60683533097983e3a3a18eace6348" }
+craft-docpath = { git = "https://github.com/storytold/craft-libs", rev = "c7f3ca30aba60683533097983e3a3a18eace6348" }
+craft-host = { git = "https://github.com/storytold/craft-libs", rev = "c7f3ca30aba60683533097983e3a3a18eace6348" }
+craft-i18n = { git = "https://github.com/storytold/craft-libs", rev = "c7f3ca30aba60683533097983e3a3a18eace6348" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1" }
 
@@ -69,7 +69,7 @@ fmv-macos-events = { version = "=0.1.0", optional = true }
 core-graphics = { version = "0.23", optional = true }
 # The screen capture: the display list and pixel bytes through craft-appkit's safe wrappers, the rest of Core
 # Graphics from the objc2 family the AppKit crates use, and the display profile's bytes (`CFData::to_vec`).
-craft-appkit = { git = "https://github.com/storytold/craft-libs", rev = "82ae5969349f2f70175011e01983eea32e4ae905", optional = true }
+craft-appkit = { git = "https://github.com/storytold/craft-libs", rev = "c7f3ca30aba60683533097983e3a3a18eace6348", optional = true }
 objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std", "libc", "CGColorSpace", "CGDataProvider", "CGDirectDisplay", "CGDisplayConfiguration", "CGImage", "CGWindow"], optional = true }
 objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFData"], optional = true }
 
@@ -91,7 +91,7 @@ rfd = { version = "0.17.2", default-features = false, optional = true }
 wasm-bindgen-futures = { version = "0.4", optional = true }
 
 [dev-dependencies]
-craft-testkit = { git = "https://github.com/storytold/craft-libs", rev = "82ae5969349f2f70175011e01983eea32e4ae905" }
+craft-testkit = { git = "https://github.com/storytold/craft-libs", rev = "c7f3ca30aba60683533097983e3a3a18eace6348" }
 
 [target.'cfg(target_arch = "wasm32")'.dev-dependencies]
 wasm-bindgen-test = "0.3"

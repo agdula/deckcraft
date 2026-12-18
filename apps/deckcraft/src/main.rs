@@ -24,6 +24,8 @@ mod build_channel;
 mod build_flavor;
 #[cfg(all(unix, not(target_os = "macos")))]
 mod display;
+#[cfg(any(target_os = "macos", test))]
+mod install_location;
 mod launch_profile;
 mod nightly_session;
 mod platform_dir;
@@ -467,6 +469,13 @@ fn main() -> eframe::Result {
             // A nightly and a run without preferences let no agents into the window.
             if !nightly && let Location::Dir(dir) = &settings_location {
                 app.with_agents(agents_link(ctx, dir.clone(), control.port.is_some(), listening.as_ref()));
+            }
+            // Finder can't make an app the default for a file type while it runs from a disk image
+            // or a quarantine location (#1305). A standing notice, not a status message: opening
+            // the file Finder launched us with clears the status.
+            #[cfg(target_os = "macos")]
+            if let Some(m) = std::env::current_exe().ok().and_then(|exe| install_location::check(&exe)) {
+                app.set_standing_status(m.message());
             }
 
             // AutoRecover: reopen what a previous run left unsaved, then keep it current.
