@@ -130,6 +130,9 @@ codegen-units = 16
 debug = 0
 
 [patch.crates-io]
+# Match the Hayro API used by the pinned craft-pdf revision.
+hayro-syntax = { git = "https://github.com/storytold/craft-libs", rev = "c7f3ca30aba60683533097983e3a3a18eace6348" }
+hayro-jbig2 = { git = "https://github.com/storytold/craft-libs", rev = "c7f3ca30aba60683533097983e3a3a18eace6348" }
 ureq = { path = "vendor/ureq-offline" }
 webbrowser = { path = "vendor/webbrowser-offline" }
 # BEGIN port-kit framework overrides
