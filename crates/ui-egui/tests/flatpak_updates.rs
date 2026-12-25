@@ -21,5 +21,9 @@ fn flatpak_update_permissions() {
     assert_eq!(args[0], args[1], "source and release permissions must agree");
     for permissions in args {
         assert!(!permissions.contains(&"--talk-name=org.freedesktop.Flatpak"), "updater host access restored");
+        assert!(
+            !permissions.iter().any(|arg| arg.starts_with("--talk-name=") || arg.starts_with("--system-talk-name=")),
+            "document parsers must not be granted host-command service access"
+        );
     }
 }
